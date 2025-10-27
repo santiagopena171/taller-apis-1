@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Taller de APIs — Resumen + Demo PokéAPI</title>
+    <style>
+      :root {
+        --bg: #0f172a; /* slate-900 */
+        --panel: #111827; /* gray-900 */
+        --text: #e5e7eb; /* gray-200 */
+        --muted: #9ca3af; /* gray-400 */
+        --brand: #22d3ee; /* cyan-400 */
+        --ok: #34d399; /* green-400 */
+        --bad: #f87171; /* red-400 */
+        --warn: #fbbf24; /* amber-400 */
+      }
+      html, body { height: 100%; }
+      body {
+        margin: 0; font-family: system-ui, Segoe UI, Roboto, sans-serif;
+        background: linear-gradient(180deg, var(--bg), #0b1222 60%);
+        color: var(--text);
+      }
+      .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+      h1 { margin: 0 0 12px; font-size: 28px; }
+      h2 { margin-top: 28px; font-size: 22px; border-left: 4px solid var(--brand); padding-left: 10px; }
+      p { line-height: 1.55; color: var(--text); }
+      ul { color: var(--text); }
+      code, pre { background: #0b1020; color: #cbd5e1; border: 1px solid #1f2937; border-radius: 8px; }
+      pre { padding: 12px; overflow: auto; max-height: 320px; }
+      .panel { background: var(--panel); border: 1px solid #1f2937; border-radius: 12px; padding: 16px; }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+      .row > * { margin: 4px 0; }
+      input[type="text"], input[type="number"] { 
+        background: #0b1020; color: var(--text); border: 1px solid #1f2937;
+        border-radius: 10px; padding: 10px 12px; min-width: 240px;
+      }
+      button { background: #0b1020; color: var(--text); border: 1px solid #1f2937; padding: 10px 14px; border-radius: 10px; cursor: pointer; }
+      button:hover { border-color: var(--brand); color: white; box-shadow: 0 0 0 2px #0b1020, 0 0 0 4px rgba(34,211,238,.15); }
+      .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid #1f2937; background:#0b1020; color: var(--muted); margin-right: 6px; font-size: 12px; }
+      .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+      @media (min-width: 820px) { .grid { grid-template-columns: 1.2fr .8fr; } }
+      .kv { color: var(--muted); font-size: 14px; }
+      .status-ok { color: var(--ok); }
+      .status-bad { color: var(--bad); }
+      .pill { padding: 2px 8px; border-radius: 999px; border: 1px solid #1f2937; }
+      .flex { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .small { font-size: 12px; color: var(--muted); }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .sprite { width: 96px; height: 96px; image-rendering: pixelated; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Taller de APIs — Resumen y Demo</h1>
+      <p class="small">Resumen práctico + prueba en vivo de una API pública (PokéAPI). Incluye visor de solicitud/respuesta y modo offline de respaldo.</p>
+
+      <h2>Resumen: ¿Qué es una API?</h2>
+      <div class="panel">
+        <ul>
+          <li><b>Definición:</b> contrato para que dos aplicaciones se comuniquen con reglas claras (endpoints, métodos, formato y estados).</li>
+          <li><b>Beneficios:</b> integración con bajo acoplamiento, reutilización, escalabilidad y evolución independiente.</li>
+          <li><b>Básicos HTTP:</b> <code>GET</code>, <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>; códigos <code>2xx</code>, <code>4xx</code>, <code>5xx</code>.</li>
+          <li><b>Estilos:</b> REST (recursos + JSON), GraphQL (consulta precisa), SOAP (XML, contratos estrictos).</li>
+          <li><b>Seguridad:</b> API keys, OAuth2/JWT, rate limiting, auditoría a través de un API Gateway.</li>
+          <li><b>Buenas prácticas:</b> documentación (OpenAPI), paginación y filtros, códigos consistentes, observabilidad (métricas, logs, trazas).</li>
+        </ul>
+      </div>
+
+      <h2>Demo Interactiva: PokéAPI</h2>
+      <div class="panel">
+        <div class="row">
+          <input id="query" type="text" placeholder="pikachu o 25" />
+          <button id="btnFetch">Consultar</button>
+          <button id="btnRandom">Aleatorio (1–151)</button>
+          <label class="flex small"><input type="checkbox" id="offlineToggle" /> Modo offline</label>
+          <button id="btnCopyCurl" title="Copiar cURL de la última solicitud">Copiar cURL</button>
+        </div>
+        <div class="small" style="margin-top:6px">Endpoint: <code class="mono">https://pokeapi.co/api/v2/pokemon/{id|name}</code></div>
+      </div>
+
+      <div class="grid" style="margin-top:14px">
+        <div class="panel">
+          <h3 style="margin-top:0">Respuesta resumida</h3>
+          <div id="summary">Ingresa un nombre o id para comenzar…</div>
+        </div>
+        <div class="panel">
+          <h3 style="margin-top:0">Solicitud</h3>
+          <div class="kv">URL: <code class="mono" id="reqUrl">—</code></div>
+          <div class="kv">Método: <span class="tag">GET</span> Estado: <span id="reqStatus">—</span></div>
+          <div class="kv">Duración: <span id="reqTime">—</span></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px">
+        <details>
+          <summary>Ver JSON completo</summary>
+          <pre id="rawJson">—</pre>
+        </details>
+      </div>
+
+      <p class="small">Nota: si la red está bloqueada, activa “Modo offline” y se usará un JSON de muestra integrado para demostrar el flujo.</p>
+    </div>
+
+    <script>
+      const API_BASE = "https://pokeapi.co/api/v2/pokemon/";
+      const sample = {
+        id: 1,
+        name: "bulbasaur",
+        height: 7,
+        weight: 69,
+        abilities: [
+          { ability: { name: "overgrow" }, is_hidden: false, slot: 1 },
+          { ability: { name: "chlorophyll" }, is_hidden: true, slot: 3 }
+        ],
+        types: [
+          { slot: 1, type: { name: "grass" } },
+          { slot: 2, type: { name: "poison" } }
+        ],
+        sprites: { front_default: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/1.png" }
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const q = $("query");
+      const s = $("summary");
+      const rUrl = $("reqUrl");
+      const rStatus = $("reqStatus");
+      const rTime = $("reqTime");
+      const raw = $("rawJson");
+      const offlineToggle = $("offlineToggle");
+
+      let lastCurl = "";
+
+      function formatMs(ms) {
+        return `${ms.toFixed(0)} ms`;
+      }
+
+      function summarize(payload) {
+        const abilities = (payload.abilities || []).map(a => a.ability?.name).filter(Boolean);
+        const types = (payload.types || []).map(t => t.type?.name).filter(Boolean);
+        const primary = payload.sprites && payload.sprites.front_default;
+        const candidates = [];
+        if (primary) candidates.push(primary);
+        if (payload.id) {
+          candidates.push(
+            `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${payload.id}.png`,
+            `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${payload.id}.png`
+          );
+        }
+
+        const html = `
+          <div class=\"flex\">
+            <img class=\"sprite\" alt=\"sprite\" referrerpolicy=\"no-referrer\" crossorigin=\"anonymous\"
+                 src=\"${candidates[0] || 'assets/pokeball.svg'}\"
+                 data-srcs=\"${candidates.join('|')}\"
+                 onerror=\"fallbackSprite(this)\" />
+            <div>
+              <div><span class="tag">id</span> <b>${payload.id ?? "?"}</b></div>
+              <div><span class="tag">name</span> ${payload.name ?? "?"}</div>
+              <div><span class="tag">height</span> ${payload.height ?? "?"} · <span class="tag">weight</span> ${payload.weight ?? "?"}</div>
+              <div><span class="tag">types</span> ${types.join(", ") || "—"}</div>
+              <div><span class="tag">abilities</span> ${abilities.join(", ") || "—"}</div>
+            </div>
+          </div>`;
+        s.innerHTML = html;
+      }
+
+      // Imagen: intenta varias fuentes y luego recurre a un ícono local
+      function fallbackSprite(imgEl) {
+        const list = (imgEl.dataset.srcs || '').split('|').filter(Boolean);
+        const current = imgEl.getAttribute('src');
+        const idx = list.indexOf(current);
+        const next = list[idx + 1];
+        imgEl.onerror = null; // evitar bucles si el último también falla; se re-asigna después
+        if (next) {
+          imgEl.onerror = () => fallbackSprite(imgEl);
+          imgEl.src = next;
+        } else {
+          imgEl.src = 'assets/pokeball.svg';
+        }
+      }
+
+      async function fetchPokemon(identifier) {
+        const url = API_BASE + encodeURIComponent(identifier);
+        rUrl.textContent = url;
+        const t0 = performance.now();
+        try {
+          const resp = await fetch(url, { headers: { "User-Agent": "taller-apis-demo" } });
+          const t1 = performance.now();
+          rTime.textContent = formatMs(t1 - t0);
+          rStatus.innerHTML = `<span class="${resp.ok ? 'status-ok' : 'status-bad'}">${resp.status}</span>`;
+          const json = await resp.json();
+          raw.textContent = JSON.stringify(json, null, 2);
+          summarize(json);
+          lastCurl = `curl -s '${url}' -H 'Accept: application/json'`;
+        } catch (e) {
+          rStatus.innerHTML = `<span class="status-bad">error</span>`;
+          rTime.textContent = formatMs(performance.now() - t0);
+          raw.textContent = String(e);
+          // Fallback automático si hay error de red
+          if (!offlineToggle.checked) {
+            summarize(sample);
+            raw.textContent += "\n\nFallback offline activado (muestra interna).";
+          }
+        }
+      }
+
+      function useOffline() {
+        const url = "offline://samples/pokemon_bulbasaur.json";
+        rUrl.textContent = url;
+        rStatus.innerHTML = `<span class="status-ok">local</span>`;
+        rTime.textContent = "—";
+        raw.textContent = JSON.stringify(sample, null, 2);
+        summarize(sample);
+        lastCurl = "cat samples/pokemon_bulbasaur.json";
+      }
+
+      $("btnFetch").addEventListener("click", () => {
+        const idOrName = (q.value || "bulbasaur").trim();
+        if (offlineToggle.checked) useOffline(); else fetchPokemon(idOrName);
+      });
+
+      $("btnRandom").addEventListener("click", () => {
+        const r = Math.floor(Math.random() * 151) + 1; 
+        q.value = String(r);
+        if (offlineToggle.checked) useOffline(); else fetchPokemon(r);
+      });
+
+      $("btnCopyCurl").addEventListener("click", async () => {
+        if (!lastCurl) return;
+        try { await navigator.clipboard.writeText(lastCurl); alert("cURL copiado al portapapeles"); } catch {}
+      });
+
+      useOffline();
+    </script>
+  </body>
+</html>
